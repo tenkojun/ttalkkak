@@ -278,7 +278,7 @@
       : mode === 'intent' ? (sel ? '희망 표시됨' : '희망 챔피언 고르기 (선택)') : reroll ? `다시 굴리기 (${s.rerollsRemaining})` : mode === 'final' && !aram ? '룬 설정' : kind === 'b' ? '벤치 챔피언을 눌러 바꾸기' : '기다리는 중';
     lock.classList.toggle('off', !((mode === 'ban' || mode === 'pick') && sel) && !reroll && (mode !== 'final' || aram));
     // 교환 요청 (챔피언 · 픽 순서)
-    for (const [list, acc, dec, what] of [[s.trades, 'tradeAccept', 'tradeDecline', '챔피언 교환'], [s.pickOrderSwaps, 'swapAccept', 'swapDecline', '픽 순서 교환']]) {
+    for (const [list, acc, dec, what] of [[s.trades, 'tradeAccept', 'tradeDecline', '챔피언 교환'], [s.pickOrderSwaps, 'swapAccept', 'swapDecline', '픽 순서 교환'], [s.positionSwaps, 'posSwapAccept', 'posSwapDecline', '포지션 교환']]) {
       for (const t of list ?? []) {
         const k = what + t.id;
         if (t.state !== 'RECEIVED' || shownTrades.has(k)) continue;

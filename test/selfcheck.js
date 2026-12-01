@@ -140,6 +140,7 @@ for (const queueId of [420, 440, 400]) {
   const after = (await t.cmd('getSession')).data;
   assert.equal(after.myTeam.find(c => c.cellId === after.localPlayerCellId).championId, bench[0].championId);
   assert.equal((await t.cmd('tradeAccept', { id: after.trades[0].id })).status, 204);
+if (after.positionSwaps?.length) assert.equal((await t.cmd('posSwapAccept', { id: after.positionSwaps[0].id })).status, 204); // 포지션 교환
   await t.phase('InProgress');
   t.done();
   ok('칼바람: 카드 시간(롤 값 그대로), 카드 밖 거절, 벤치 교환, 교환 수락 → 게임');

@@ -103,6 +103,8 @@ export const COMMANDS = {
   tradeDecline: a => id(a.id) && ['POST', `${CS}/trades/${a.id}/decline`],
   swapAccept: a => id(a.id) && ['POST', `${CS}/swaps/${a.id}/accept`],                             // 픽 순서 교환
   swapDecline: a => id(a.id) && ['POST', `${CS}/swaps/${a.id}/decline`],
+  posSwapAccept: a => id(a.id) && ['POST', `${CS}/position-swaps/${a.id}/accept`],                   // 포지션 교환 (랭크·일반, 실제 기록 11/24 에 positionSwaps 있음)
+  posSwapDecline: a => id(a.id) && ['POST', `${CS}/position-swaps/${a.id}/decline`],
   // 룬: 페이지 고르기 · 저장(있으면 고치고 없으면 새로). 9개 = 핵심 1 + 주 3 + 보조 2 + 능력치 3
   perkSelect: a => id(a.id) && ['PUT', '/lol-perks/v1/currentpage', a.id],
   perkSave: a => (a.id == null || id(a.id)) && id(a.primaryStyleId) && id(a.subStyleId) && a.primaryStyleId !== a.subStyleId &&

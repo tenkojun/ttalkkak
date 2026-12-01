@@ -39,7 +39,7 @@ const STYLES = [
       { type: 'kMixedRegularSplashable', perks: [8135, 8105, 8106] }, { type: 'kStatMod', perks: [5008, 5005, 5007] }, { type: 'kStatMod', perks: [5008, 5010, 5001] }, { type: 'kStatMod', perks: [5011, 5013, 5001] }] },
 ];const Q = id => MOCK_QUEUES.find(q => q.id === id);
 
-export function startMock({ port = 0, lockfile, searchSec = 5, readySec = 12, turnSec = 30, planSec = 7, aramSec = 12, finalSec = 15, log } = {}) {
+export function startMock({ port = 0, lockfile, searchSec = 5, readySec = 12, turnSec = 25, planSec = 12, aramSec = 15, finalSec = 30, log } = {}) {
   const password = crypto.randomBytes(16).toString('base64url');
   const auth = 'Basic ' + Buffer.from('riot:' + password).toString('base64');
   let phase = 'None', lobby = null, ready = null, sess = null, search = null, timers = [], ticks = [];
@@ -98,7 +98,7 @@ export function startMock({ port = 0, lockfile, searchSec = 5, readySec = 12, tu
       actions: sess.actions.map(ph => ph.map(a => (!a.isAllyAction && !a.completed ? { ...a, championId: 0 } : { ...a }))),
       bans: { myTeamBans: bans.filter(a => a.isAllyAction).map(a => a.championId), theirTeamBans: bans.filter(a => !a.isAllyAction).map(a => a.championId) },
       benchEnabled: !!sess.bench, benchChampions: (sess.bench ?? []).map(b => ({ ...b })),
-      trades: sess.trades.map(t => ({ ...t })), pickOrderSwaps: [],
+      trades: sess.trades.map(t => ({ ...t })), pickOrderSwaps: [], positionSwaps: (sess.posSwaps ?? []).map(t => ({ ...t })),
       timer: { phase: sess.tphase, adjustedTimeLeftInPhase: Math.max(0, sess.deadline - Date.now()), totalTimeInPhase: sess.total, internalNowInEpochMs: Date.now(), isInfinite: false },
     };
   }
@@ -126,7 +126,7 @@ export function startMock({ port = 0, lockfile, searchSec = 5, readySec = 12, tu
     if (flow === 'aram') actions = [[...Array(5).keys()].map(c => act(c, 'pick'))];
     else if (size < 5) actions = [[...Array(size).keys()].map(c => act(c, 'ban')), [...Array(size).keys()].map(c => act(c, 'pick'))];
     else actions = [[...Array(10).keys()].map(c => act(c, 'ban')), ...[[0], [5, 6], [1, 2], [7, 8], [3, 4], [9]].map(ph => ph.map(c => act(c, 'pick')))];
-    sess = { flow, me, myTeam, theirTeam, actions, idx: -1, deadline: 0, total: 0, tphase: 'PLANNING', trades: [], bench: flow === 'aram' ? [] : null };
+    sess = { flow, me, myTeam, theirTeam, actions, idx: -1, deadline: 0, total: 0, tphase: 'PLANNING', trades: [], posSwaps: [], bench: flow === 'aram' ? [] : null };
     if (flow === 'aram') sess.cards = [freeChamp(), freeChamp()].filter((c, i, a) => a.indexOf(c) === i);
     setPhase('ChampSelect');
     if (flow === 'draft') { // 희망 챔피언 단계 (실제: 인트로 5 + 희망 7)
@@ -171,6 +171,7 @@ export function startMock({ port = 0, lockfile, searchSec = 5, readySec = 12, tu
     }
     const mate = sess.myTeam.find(c => c.cellId !== sess.me);
     if (mate) sess.trades.push({ id: 1, cellId: mate.cellId, state: 'RECEIVED' });
+    if (mate && !sess.bench) sess.posSwaps.push({ id: 2, cellId: mate.cellId, state: 'RECEIVED' }); // 실제 랭크 기록(11/24)에 positionSwaps 있음
     setTimer('FINALIZATION', finalSec);
     emitSession();
     later(sess.total / 1000, toGame);
@@ -312,6 +313,12 @@ export function startMock({ port = 0, lockfile, searchSec = 5, readySec = 12, tu
       [sess.bench[k].championId, meCell.championId] = [meCell.championId, sess.bench[k].championId];
       emitSession();
       return [204, null];
+    }],
+    ['POST', /^\/lol-champ-select\/v1\/session\/position-swaps\/(\d+)\/(accept|decline)$/, (b, m) => {
+      const t = sess?.posSwaps.find(x => x.id === Number(m[1]) && x.state === 'RECEIVED');
+      if (!t) return [404, err('포지션 교환 요청 없음')];
+      if (m[2] === 'accept') { const a = sess.myTeam.find(c => c.cellId === sess.me), o = sess.myTeam.find(c => c.cellId === t.cellId); [a.assignedPosition, o.assignedPosition] = [o.assignedPosition, a.assignedPosition]; }
+      t.state = m[2] === 'accept' ? 'ACCEPTED' : 'DECLINED'; emitSession(); return [204, null];
     }],
     ['POST', /^\/lol-champ-select\/v1\/session\/trades\/(\d+)\/(accept|decline)$/, (b, m) => {
       const t = sess?.trades.find(x => x.id === Number(m[1]) && x.state === 'RECEIVED');
