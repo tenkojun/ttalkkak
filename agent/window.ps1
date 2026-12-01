@@ -59,9 +59,13 @@ $go.FlatStyle = 'Flat'; $go.FlatAppearance.BorderSize = 0; $go.FlatAppearance.Mo
 $go.UseCompatibleTextRendering = [bool]$script:PFC; $form.Controls.Add($go)
 $err = Lbl '' (Fnt $SERIF 15) $ERR 0 24
 # 이 PC 기억하기: 다음부터 비밀번호 없이 바로 시작 · 등록된 폰이 알아서 붙음
-$keep = New-Object System.Windows.Forms.CheckBox
-$keep.Text = '이 PC 기억하기  (집 PC 만 · PC방에선 끄기)'; $keep.Font = Fnt $SERIF 13; $keep.ForeColor = $DIM; $keep.BackColor = $BG
-$keep.FlatStyle = 'Flat'; $keep.AutoSize = $false; $keep.CheckAlign = 'MiddleLeft'; $keep.TextAlign = 'MiddleLeft'; $keep.Cursor = 'Hand'; $form.Controls.Add($keep)
+# 체크칸 대신 글자 토글 (납작한 체크칸은 검정 바탕에서 체크가 안 보였음)
+$script:keepOn = $false
+$keep = New-Object System.Windows.Forms.Label
+$keep.Font = Fnt $SERIF 14; $keep.BackColor = $BG; $keep.TextAlign = 'MiddleCenter'; $keep.Cursor = 'Hand'; $keep.UseCompatibleTextRendering = [bool]$script:PFC; $form.Controls.Add($keep)
+function DrawKeep { $keep.Text = $(if ($script:keepOn) { '☑  이 PC 기억하기   (집 PC 만)' } else { '☐  이 PC 기억하기   (집 PC 만)' }); $keep.ForeColor = $(if ($script:keepOn) { $RED } else { $DIM }) }
+DrawKeep
+$keep.Add_Click({ $script:keepOn = -not $script:keepOn; DrawKeep })
 $forget = New-Object System.Windows.Forms.LinkLabel
 $forget.Text = '기억 지우기'; $forget.Font = Fnt $SERIF 12; $forget.LinkColor = $DIM; $forget.ActiveLinkColor = $RED; $forget.BackColor = $BG; $forget.TextAlign = 'MiddleRight'; $forget.SetBounds($W - 130, 8, 120, 22); $form.Controls.Add($forget)
 $forget.Visible = $false
@@ -94,7 +98,7 @@ function Layout($ready) {
     $y = 150
     $logo.Top = $y; $tag.Top = $y + 92; $devil.SetBounds(($W - 44) / 2, $y + 130, 44, 44)
     $pwLabel.Top = $y + 214; $box.SetBounds(30, $y + 248, $W - 60, 58); $inner.SetBounds(1, 1, $W - 62, 56)
-    $pw.SetBounds(10, 13, $W - 82, 30); $go.SetBounds(30, $y + 322, $W - 60, 58); $keep.SetBounds(60, $y + 392, $W - 100, 28); $err.Top = $y + 426
+    $pw.SetBounds(10, 13, $W - 82, 30); $go.SetBounds(30, $y + 322, $W - 60, 58); $keep.SetBounds(20, $y + 392, $W - 40, 30); $err.Top = $y + 426
   } else {
     $logo.Top = 30; $tag.Top = 120; $devil.SetBounds(($W - 34) / 2, 150, 34, 34)
     $qrBox.SetBounds(($W - 222) / 2, 200, 222, 222); $qr.SetBounds(1, 1, 220, 220)
@@ -118,7 +122,7 @@ Layout $false
 $unlock = {
   $err.Text = ''
   try {
-    $body = (@{ pw = $pw.Text; remember = $keep.Checked } | ConvertTo-Json -Compress)
+    $body = (@{ pw = $pw.Text; remember = $script:keepOn } | ConvertTo-Json -Compress)
     $wc.Headers['Content-Type'] = 'application/json; charset=utf-8'
     $r = $wc.UploadString("$base/pc/unlock", 'POST', $body) | ConvertFrom-Json
     if (-not $r.ok) { $err.Text = $r.why; $pw.Text = ''; $pw.Focus() }
