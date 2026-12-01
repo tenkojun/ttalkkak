@@ -67,8 +67,14 @@ async function main() {
 
   // ── 서버: 폰 화면(web/) · /ws 폰 · /pcws PC 창(이 PC 에서만)
   const newPin = () => String(crypto.randomInt(1e6)).padStart(6, '0');
-  let PIN = newPin();
-  const tokens = new Set();
+  // 연결 정보(PIN · 중계 비밀 · 폰 토큰)를 PC 에 저장 → 딸깍을 껐다 켜도 폰이 PIN 없이 다시 붙음 (가짜 롤 시험은 저장 안 함)
+  const pairFile = path.join(process.env.LOCALAPPDATA || os.tmpdir(), 'ttalkkak', 'pair.json');
+  let pair = {}; if (!MOCK) try { pair = JSON.parse(fs.readFileSync(pairFile, 'utf8')); } catch {}
+  let PIN = /^\d{6}$/.test(pair.pin ?? '') ? pair.pin : newPin();
+  const tokens = new Set(Array.isArray(pair.tokens) ? pair.tokens.slice(-20) : []);
+  const KEY = typeof pair.key === 'string' && pair.key.length >= 32 ? pair.key : crypto.randomBytes(24).toString('base64url');
+  const savePair = () => { if (MOCK) return; try { fs.mkdirSync(path.dirname(pairFile), { recursive: true }); fs.writeFileSync(pairFile, JSON.stringify({ pin: PIN, key: KEY, tokens: [...tokens].slice(-20) })); } catch {} };
+  savePair();
   let fails = 0, lockedUntil = 0, pwFails = 0;
   const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' };
   const local = req => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
@@ -96,7 +102,7 @@ async function main() {
         if (m.token && tokens.has(m.token)) c.authed = true;
         else if (typeof m.pin === 'string') {
           if (Date.now() < lockedUntil) return c.send({ t: 'auth', ok: false, why: '잠시 후 다시 (너무 많이 틀림)' });
-          if (m.pin === PIN) { c.authed = true; fails = 0; const tk = crypto.randomBytes(24).toString('base64url'); tokens.add(tk); c.send({ t: 'auth', ok: true, token: tk }); }
+          if (m.pin === PIN) { c.authed = true; fails = 0; const tk = crypto.randomBytes(24).toString('base64url'); tokens.add(tk); savePair(); c.send({ t: 'auth', ok: true, token: tk }); }
           else { if (++fails >= 5) { lockedUntil = Date.now() + 30000; fails = 0; } return c.send({ t: 'auth', ok: false, why: 'PIN 이 틀림' }); }
         }
         if (!c.authed) return c.send({ t: 'auth', ok: false, why: '다시 연결 필요' });
@@ -184,13 +190,12 @@ async function main() {
   if (GUI) openWindow(server.address().port, sea);
 
   // ── 중계: PC 가 Cloudflare 로 나가서 PIN 방을 연다
-  const KEY = crypto.randomBytes(24).toString('base64url');
   const relayed = new Map();
   function relay() {
     if (!RELAY) return;
     const rs = new WebSocket(`${RELAY.replace(/^http/, 'ws')}/agent?room=${PIN}&key=${KEY}`);
     rs.on('open', () => { if (!relayUp) log('  중계 연결됨'); relayUp = true; pcPush(); });
-    rs.on('unexpected-response', (_, res) => { if (res.statusCode === 403) { PIN = newPin(); log(`  PIN 이 겹쳐서 바꿨어요 → PIN: ${PIN}`); } });
+    rs.on('unexpected-response', (_, res) => { if (res.statusCode === 403) { PIN = newPin(); tokens.clear(); savePair(); log(`  PIN 이 겹쳐서 바꿨어요 → PIN: ${PIN}`); } });
     rs.on('message', raw => {
       let o; try { o = JSON.parse(raw); } catch { return; }
       if (o.m?.t === 'bye') { clients.delete(relayed.get(o.from)); relayed.delete(o.from); return pcPush(); }

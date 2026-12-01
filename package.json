@@ -1,23 +1,24 @@
 {
-    "name":  "ttalkkak",
-    "version":  "0.1.1",
-    "description":  "?硫명돲 ??筌띲끉臾???る툡??곗춸 ??뺣뼄. PC獄??癒?봺 ??쑴???????怨쀬몵嚥?嚥?筌띲끉臾???롮뵭夷뚩쳸?꾨동",
-    "type":  "module",
-    "private":  true,
-    "scripts":  {
-                    "mock":  "node mock-lcu/server.js",
-                    "agent":  "node agent/main.js",
-                    "agent:mock":  "node agent/main.js --mock",
-                    "test":  "node test/selfcheck.js",
-                    "build":  "node scripts/build.mjs",
-                    "app":  "node agent/main.js --gui"
-                },
-    "dependencies":  {
-                         "qrcode":  "^1.5.4",
-                         "ws":  "^8.18.0"
-                     },
-    "devDependencies":  {
-                            "esbuild":  "^0.25.10",
-                            "postject":  "^1.0.0-alpha.6"
-                        }
+    "name": "ttalkkak",
+    "version": "0.1.2",
+    "description": "?硫명돲 ??筌띲끉臾???る툡??곗춸 ??뺣뼄. PC獄??癒?봺 ??쑴???????怨쀬몵嚥?嚥?筌띲끉臾???롮뵭夷뚩쳸?꾨동",
+    "type": "module",
+    "private": true,
+    "scripts": {
+        "mock": "node mock-lcu/server.js",
+        "agent": "node agent/main.js",
+        "agent:mock": "node agent/main.js --mock",
+        "test": "node test/selfcheck.js",
+        "build": "node scripts/build.mjs",
+        "app": "node agent/main.js --gui"
+    },
+    "dependencies": {
+        "qrcode": "^1.5.4",
+        "ws": "^8.18.0"
+    },
+    "devDependencies": {
+        "esbuild": "^0.25.10",
+        "jsqr": "^1.4.0",
+        "postject": "^1.0.0-alpha.6"
+    }
 }

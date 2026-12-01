@@ -50,6 +50,39 @@
   onEnter[1] = () => { pinIn.value = ''; drawPin(); setTimeout(() => pinIn.focus(), 300); };
   connectBtn.onclick = () => (pinIn.value.length === 6 ? connect(pinIn.value) : pinIn.focus());
 
+  // QR 스캔: 폰 카메라로 PC 창의 QR 을 읽어 PIN 을 넣는다. 크롬은 BarcodeDetector, 아이폰 사파리는 jsQR (web/vendor)
+  const qrBtn = $('.s1 [data-cy="815"]');
+  qrBtn.style.cssText += ';pointer-events:auto;cursor:pointer;padding:12px 0';
+  qrBtn.onclick = scanQR;
+  async function scanQR() {
+    if (!navigator.mediaDevices?.getUserMedia) return setText(ask, '이 주소에선 카메라를 못 써요 · 폰 기본 카메라로 찍어 주세요');
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;inset:0;z-index:99;background:#000;display:grid;place-items:center';
+    box.innerHTML = '<video playsinline muted style="width:100%;height:100%;object-fit:cover"></video><div style="position:absolute;width:64vmin;height:64vmin;border:2px solid #b3191f"></div><button style="position:absolute;bottom:40px;left:50%;translate:-50%;background:#47100f;color:#efebe6;border:0;font:inherit;font-size:17px;padding:14px 40px">닫기</button>';
+    document.body.append(box);
+    const video = box.querySelector('video'); let stream = null, done = false;
+    const close = () => { done = true; stream?.getTracks().forEach(t => t.stop()); box.remove(); };
+    box.querySelector('button').onclick = close;
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); }
+    catch { close(); return setText(ask, '카메라 권한을 허용해 주세요'); }
+    video.srcObject = stream; await video.play().catch(() => {});
+    const bd = 'BarcodeDetector' in window ? new BarcodeDetector({ formats: ['qr_code'] }) : null;
+    if (!bd && !window.jsQR) await new Promise(r => { const s = document.createElement('script'); s.src = 'vendor/jsQR.js'; s.onload = s.onerror = r; document.head.append(s); });
+    const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+    const tick = async () => {
+      if (done) return;
+      let text = null;
+      if (video.videoWidth) {
+        if (bd) text = (await bd.detect(video).catch(() => []))[0]?.rawValue;
+        else if (window.jsQR) { cv.width = video.videoWidth; cv.height = video.videoHeight; cx.drawImage(video, 0, 0); text = jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height)?.data; }
+      }
+      const p = text?.match(/pin=(\d{6})/)?.[1];
+      if (p) { close(); pinIn.value = p; drawPin(); return; }
+      setTimeout(tick, 200);
+    };
+    tick();
+  }
+
   let retry = null;
   function connect(p) {
     clearTimeout(retry);
@@ -525,6 +558,6 @@
   { const b = document.createElement('button'); b.className = 'runechip'; b.textContent = '룬'; b.onclick = openRunes; b.style.top = 'calc(60px * var(--sy))'; screens[1].append(b); }
   // 시작: QR 로 왔으면 주소의 PIN 으로 바로, 아니면 저장된 토큰으로
   const qrPin = location.hash.match(/pin=(\d{6})/)?.[1];
-  if (qrPin) { history.replaceState(null, '', location.pathname); pinIn.value = qrPin; drawPin(); connect(qrPin); } // QR = PIN 이 든 주소라 바로 연결
+  if (qrPin) { history.replaceState(null, '', location.pathname); pinIn.value = qrPin; drawPin(); } // QR = PIN 이 든 주소라 drawPin 이 바로 연결
   else if (token) connect();
 })();
