@@ -83,6 +83,13 @@
     tick();
   }
 
+  // 처음 연결되면 한 번: 홈 화면에 추가 안내 (사파리는 안 쓰는 사이트 저장값을 7일 뒤 지울 수 있음 → 앱처럼 두면 계속 연결)
+  function homeHint() {
+    if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return;
+    try { if (localStorage.getItem('ttalkkak-hint')) return; localStorage.setItem('ttalkkak-hint', '1'); } catch { return; }
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    setTimeout(() => note(ios ? '공유 버튼 → 홈 화면에 추가 하면 앱처럼 계속 연결돼요' : '메뉴(⋮) → 홈 화면에 추가 하면 앱처럼 계속 연결돼요'), 1500);
+  }
   let retry = null;
   function connect(p) {
     clearTimeout(retry);
@@ -93,7 +100,7 @@
     ws.onmessage = e => {
       const m = JSON.parse(e.data);
       if (m.t === 'auth') {
-        if (m.ok) { token = m.token; try { localStorage.setItem('ttalkkak-token', token); localStorage.setItem('ttalkkak-room', room); } catch {} }
+        if (m.ok) { token = m.token; try { localStorage.setItem('ttalkkak-token', token); localStorage.setItem('ttalkkak-room', room); } catch {} homeHint(); }
         else { token = null; try { localStorage.removeItem('ttalkkak-token'); } catch {} setText(ask, m.why || 'PIN 이 틀렸어요'); pinIn.value = ''; drawPin();
           pinBox.animate([{ translate: '0' }, { translate: '-8px' }, { translate: '8px' }, { translate: '0' }], { duration: 300 }); if (cur() !== 1) show(1); }
       }

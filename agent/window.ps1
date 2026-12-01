@@ -58,6 +58,14 @@ $go.Text = Spaced '시작' 2; $go.Font = Fnt $SERIF 19; $go.ForeColor = $WHITE; 
 $go.FlatStyle = 'Flat'; $go.FlatAppearance.BorderSize = 0; $go.FlatAppearance.MouseOverBackColor = (C 95 22 21); $go.Cursor = 'Hand'
 $go.UseCompatibleTextRendering = [bool]$script:PFC; $form.Controls.Add($go)
 $err = Lbl '' (Fnt $SERIF 15) $ERR 0 24
+# 이 PC 기억하기: 다음부터 비밀번호 없이 바로 시작 · 등록된 폰이 알아서 붙음
+$keep = New-Object System.Windows.Forms.CheckBox
+$keep.Text = '이 PC 기억하기  (집 PC 만 · PC방에선 끄기)'; $keep.Font = Fnt $SERIF 13; $keep.ForeColor = $DIM; $keep.BackColor = $BG
+$keep.FlatStyle = 'Flat'; $keep.AutoSize = $false; $keep.CheckAlign = 'MiddleLeft'; $keep.TextAlign = 'MiddleLeft'; $keep.Cursor = 'Hand'; $form.Controls.Add($keep)
+$forget = New-Object System.Windows.Forms.LinkLabel
+$forget.Text = '기억 지우기'; $forget.Font = Fnt $SERIF 12; $forget.LinkColor = $DIM; $forget.ActiveLinkColor = $RED; $forget.BackColor = $BG; $forget.TextAlign = 'MiddleRight'; $forget.SetBounds($W - 130, 8, 120, 22); $form.Controls.Add($forget)
+$forget.Visible = $false
+$forget.Add_LinkClicked({ try { $null = $wc.UploadString("$base/pc/forget", 'POST', '{}'); $forget.Visible = $false } catch {} })
 
 # ── 연결 화면
 $qrBox = New-Object System.Windows.Forms.Panel; $qrBox.BackColor = (C 42 38 38); $form.Controls.Add($qrBox)
@@ -78,7 +86,7 @@ $rows = foreach ($name in '롤', '폰', '중계', '기록') {
 }
 $null = Lbl 'by  개발  정준화' (Fnt $SERIF 10) (C 61 61 61) ($H - 22) 16
 
-$lockCtl = @($pwLabel, $box, $go, $err)
+$lockCtl = @($pwLabel, $box, $go, $err, $keep)
 $readyCtl = @($qrBox, $hint, $url, $sep) + ($pinBoxes | ForEach-Object { $_.o }) + ($rows | ForEach-Object { $_.d; $_.k; $_.v })
 
 function Layout($ready) {
@@ -86,7 +94,7 @@ function Layout($ready) {
     $y = 150
     $logo.Top = $y; $tag.Top = $y + 92; $devil.SetBounds(($W - 44) / 2, $y + 130, 44, 44)
     $pwLabel.Top = $y + 214; $box.SetBounds(30, $y + 248, $W - 60, 58); $inner.SetBounds(1, 1, $W - 62, 56)
-    $pw.SetBounds(10, 13, $W - 82, 30); $go.SetBounds(30, $y + 322, $W - 60, 58); $err.Top = $y + 392
+    $pw.SetBounds(10, 13, $W - 82, 30); $go.SetBounds(30, $y + 322, $W - 60, 58); $keep.SetBounds(60, $y + 392, $W - 100, 28); $err.Top = $y + 426
   } else {
     $logo.Top = 30; $tag.Top = 120; $devil.SetBounds(($W - 34) / 2, 150, 34, 34)
     $qrBox.SetBounds(($W - 222) / 2, 200, 222, 222); $qr.SetBounds(1, 1, 220, 220)
@@ -110,7 +118,7 @@ Layout $false
 $unlock = {
   $err.Text = ''
   try {
-    $body = (@{ pw = $pw.Text } | ConvertTo-Json -Compress)
+    $body = (@{ pw = $pw.Text; remember = $keep.Checked } | ConvertTo-Json -Compress)
     $wc.Headers['Content-Type'] = 'application/json; charset=utf-8'
     $r = $wc.UploadString("$base/pc/unlock", 'POST', $body) | ConvertFrom-Json
     if (-not $r.ok) { $err.Text = $r.why; $pw.Text = ''; $pw.Focus() }
@@ -137,6 +145,7 @@ $timer.Add_Tick({
   $rows[0].v.Text = $(if ($s.lol) { $s.phaseLabel } else { '기다리는 중' }); Dot $rows[0] $s.lol
   $rows[1].v.Text = $(if ($s.phones) { "$($s.phones)대" } else { '없음' }); Dot $rows[1] ($s.phones -gt 0)
   $rows[2].v.Text = $(if ($s.relay) { '연결됨' } else { '연결 중...' }); Dot $rows[2] $s.relay
+  $forget.Visible = [bool]$s.remember
   $rows[3].v.Text = [string]$s.rec; Dot $rows[3] ($s.rec -notmatch '^(0줄|오류)')
 })
 $form.Add_Shown({ $pw.Focus(); $timer.Start() })

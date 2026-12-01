@@ -73,10 +73,12 @@ async function main() {
   let PIN = /^\d{6}$/.test(pair.pin ?? '') ? pair.pin : newPin();
   const tokens = new Set(Array.isArray(pair.tokens) ? pair.tokens.slice(-20) : []);
   const KEY = typeof pair.key === 'string' && pair.key.length >= 32 ? pair.key : crypto.randomBytes(24).toString('base64url');
-  const savePair = () => { if (MOCK) return; try { fs.mkdirSync(path.dirname(pairFile), { recursive: true }); fs.writeFileSync(pairFile, JSON.stringify({ pin: PIN, key: KEY, tokens: [...tokens].slice(-20) })); } catch {} };
+  const savePair = () => { if (MOCK) return; try { fs.mkdirSync(path.dirname(pairFile), { recursive: true }); fs.writeFileSync(pairFile, JSON.stringify({ pin: PIN, key: KEY, tokens: [...tokens].slice(-20), remember: !!pair.remember })); } catch {} };
   savePair();
+  // '이 PC 기억하기' 를 켰으면 비밀번호 없이 바로 시작 (집 PC 용 · PC방에선 쓰지 말 것)
+  if (GUI && pair.remember && !MOCK) unlocked = true;
   let fails = 0, lockedUntil = 0, pwFails = 0;
-  const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' };
+  const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
   const local = req => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
   const server = http.createServer((req, res) => {
     let url; try { url = decodeURIComponent(req.url.split('?')[0]); } catch { url = ''; }
@@ -171,12 +173,19 @@ async function main() {
       lastPoll = Date.now();
       const u = phoneUrl();
       if (unlocked && qrPngFor !== u) { qrPngFor = u; qrPng = (await QRCode.toBuffer(u, { type: 'png', margin: 1, width: 440, errorCorrectionLevel: 'M', color: { dark: '#efebe6', light: '#000000' } })).toString('base64'); }
-      return send({ unlocked, pin: PIN, qrPng: unlocked ? qrPng : '', url: u.replace(/#.*/, ''), lol: S.lol, phaseLabel: LABEL[S.phase] ?? S.phase, phones: [...clients].filter(c => c.authed).length, relay: relayUp || !RELAY, rec: recErr ? '오류: ' + recErr : `${recN}줄`, recDir });
+      return send({ unlocked, pin: PIN, qrPng: unlocked ? qrPng : '', url: u.replace(/#.*/, ''), lol: S.lol, phaseLabel: LABEL[S.phase] ?? S.phase, phones: [...clients].filter(c => c.authed).length, relay: relayUp || !RELAY, remember: !!pair.remember, rec: recErr ? '오류: ' + recErr : `${recN}줄`, recDir });
     }
     if (url === '/pc/unlock' && req.method === 'POST') {
       let b = ''; for await (const c of req) { b += c; if (b.length > 1000) return send({}, 413); }
-      let pw; try { pw = JSON.parse(b).pw; } catch {}
-      return send(tryUnlock(pw));
+      let pw, remember; try { ({ pw, remember } = JSON.parse(b)); } catch {}
+      const r = tryUnlock(pw);
+      if (r.ok && remember) { pair.remember = true; savePair(); }
+      return send(r);
+    }
+    if (url === '/pc/forget' && req.method === 'POST') { // 기억 지우기: 다음부턴 비밀번호 · 등록된 폰도 전부 끊김
+      pair.remember = false; tokens.clear(); savePair();
+      clients.forEach(c => { if (c.authed) { c.authed = false; c.send({ t: 'auth', ok: false, why: 'PC 에서 기기 기억을 지웠어요 · PIN 으로 다시 연결' }); } });
+      return send({ ok: true });
     }
     send({}, 404);
   }
