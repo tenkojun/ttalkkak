@@ -183,6 +183,9 @@ for (const [queueId, needPos] of [[480, 1], [1100, 0]]) {
   const made = await t.cmd('perkSave', { name: '새', primaryStyleId: 8100, subStyleId: 8000, selectedPerkIds: [8112, 8126, 8136, 8135, 9101, 8014, 5008, 5008, 5011] });
   assert.equal(made.status, 200);
   assert.equal((await t.cmd('perkSelect', { id: 1 })).status, 204);
+  // 칸이 꽉 차면 지우고 다시 만들 수 있게 (실제 롤: Max pages reached)
+  assert.equal((await t.cmd('perkDelete', { id: made.data.id })).status, 204);
+  assert.equal((await t.cmd('perkDelete', { id: made.data.id })).status, 404); // 두 번은 못 지움
   t.done();
   ok('룬: 롤 규칙대로 저장·새 페이지·페이지 바꾸기, 잘못된 조합 거절');
 }

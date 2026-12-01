@@ -118,8 +118,10 @@ async function main() {
           const r = await runCommand(lcu, m.name, m.args, ctx);
           rec('cmd', { name: m.name, args: m.args, status: r.status, data: r.data });
           c.send({ t: 'res', id: m.id, ok: r.status < 300, status: r.status, msg: r.data?.message, data: r.status < 300 ? r.data : undefined });
-        } catch (e) { c.send({ t: 'res', id: m.id, ok: false, msg: e.message }); }
+        } catch (e) { rec('cmd', { name: m.name, args: m.args, err: e.message }); c.send({ t: 'res', id: m.id, ok: false, msg: e.message }); }
       }
+      // 폰 화면에서 뜬 알림 · 오류도 PC 기록에 (친구가 버그 나면 기록 파일만 보내면 됨)
+      if (m.t === 'log' && c.authed) rec('phone', { msg: String(m.msg ?? '').slice(0, 1000), ua: String(m.ua ?? '').slice(0, 200) });
     };
     return c;
   }
@@ -238,7 +240,7 @@ async function main() {
     const [pages, cur, inv] = await Promise.all(['/lol-perks/v1/pages', '/lol-perks/v1/currentpage', '/lol-perks/v1/inventory'].map(get));
     S.perks ??= {};
     Object.assign(S.perks, { current: cur?.id ?? null, canAdd: !!inv?.canAddCustomPage,
-      pages: (pages ?? []).filter(p => !p.isTemporary).map(p => ({ id: p.id, name: p.name, editable: p.isEditable, primaryStyleId: p.primaryStyleId, subStyleId: p.subStyleId, selectedPerkIds: p.selectedPerkIds })) });
+      pages: (pages ?? []).filter(p => !p.isTemporary).map(p => ({ id: p.id, name: p.name, editable: p.isEditable, deletable: p.isDeletable, primaryStyleId: p.primaryStyleId, subStyleId: p.subStyleId, selectedPerkIds: p.selectedPerkIds })) });
     if (all) {
       const [styles, perks] = await Promise.all(['/lol-perks/v1/styles', '/lol-perks/v1/perks'].map(get));
       S.perks.styles = (styles ?? []).map(s => ({ id: s.id, name: s.name, icon: s.iconPath, slots: s.slots.map(x => ({ type: x.type, perks: x.perks })), allowedSubStyles: s.allowedSubStyles }));

@@ -69,6 +69,10 @@ $keep.Add_Click({ $script:keepOn = -not $script:keepOn; DrawKeep })
 $forget = New-Object System.Windows.Forms.LinkLabel
 $forget.Text = '기억 지우기'; $forget.Font = Fnt $SERIF 12; $forget.LinkColor = $DIM; $forget.ActiveLinkColor = $RED; $forget.BackColor = $BG; $forget.TextAlign = 'MiddleRight'; $forget.SetBounds($W - 130, 8, 120, 22); $form.Controls.Add($forget)
 $forget.Visible = $false
+# 기록 폴더: 버그 나면 이 폴더의 .jsonl 파일을 보내 주면 됨
+$logs = New-Object System.Windows.Forms.LinkLabel
+$logs.Text = '기록 폴더'; $logs.Font = Fnt $SERIF 12; $logs.LinkColor = $DIM; $logs.ActiveLinkColor = $RED; $logs.BackColor = $BG; $logs.SetBounds(10, 8, 110, 22); $form.Controls.Add($logs)
+$logs.Add_LinkClicked({ $d = Join-Path $env:LOCALAPPDATA 'ttalkkak\log'; New-Item -ItemType Directory -Force $d | Out-Null; Start-Process explorer.exe $d })
 $forget.Add_LinkClicked({ try { $null = $wc.UploadString("$base/pc/forget", 'POST', '{}'); $forget.Visible = $false } catch {} })
 
 # ── 연결 화면

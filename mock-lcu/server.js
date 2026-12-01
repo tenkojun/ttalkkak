@@ -222,10 +222,15 @@ export function startMock({ port = 0, lockfile, searchSec = 5, readySec = 12, tu
       emitPerks(); return [201, pg];
     }],
     ['POST', /^\/lol-perks\/v1\/pages$/, b => {
-      if (perks.pages.length >= 3) return [400, err('페이지가 꽉 참')];
+      if (perks.pages.length >= 3) return [400, err('Max pages reached')]; // 실제 롤 문구 (12/01 기록)
       if (!validPage(b)) return [400, err('룬 조합이 잘못됨')];
-      const pg = { id: perks.next++, isEditable: true, name: b.name, primaryStyleId: b.primaryStyleId, subStyleId: b.subStyleId, selectedPerkIds: b.selectedPerkIds };
+      const pg = { id: perks.next++, isEditable: true, isDeletable: true, name: b.name, primaryStyleId: b.primaryStyleId, subStyleId: b.subStyleId, selectedPerkIds: b.selectedPerkIds };
       perks.pages.push(pg); perks.current = pg.id; emitPerks(); return [200, pg];
+    }],
+    ['DELETE', /^\/lol-perks\/v1\/pages\/(\d+)$/, (b, m) => {
+      const i = perks.pages.findIndex(p => p.id === Number(m[1]));
+      if (i < 0) return [404, err('없는 페이지')];
+      perks.pages.splice(i, 1); if (perks.current === Number(m[1])) perks.current = perks.pages[0]?.id ?? null; emitPerks(); return [204, null];
     }],
     ['GET', /^\/lol-gameflow\/v1\/gameflow-phase$/, () => [200, phase]],
     ['GET', /^\/lol-gameflow\/v1\/session$/, () => [200, { phase, gameData: { queue: lobby ? Q(lobby.gameConfig.queueId) : {} } }]],

@@ -108,6 +108,7 @@ export const COMMANDS = {
   posSwapDecline: a => id(a.id) && ['POST', `${CS}/position-swaps/${a.id}/decline`],
   // 룬: 페이지 고르기 · 저장(있으면 고치고 없으면 새로). 9개 = 핵심 1 + 주 3 + 보조 2 + 능력치 3
   perkSelect: a => id(a.id) && ['PUT', '/lol-perks/v1/currentpage', a.id],
+  perkDelete: a => id(a.id) && ['DELETE', `/lol-perks/v1/pages/${a.id}`], // 페이지 칸이 꽉 차면 (실제 기록: Max pages reached) 지우고 새로
   perkSave: a => (a.id == null || id(a.id)) && id(a.primaryStyleId) && id(a.subStyleId) && a.primaryStyleId !== a.subStyleId &&
     Array.isArray(a.selectedPerkIds) && a.selectedPerkIds.length === 9 && a.selectedPerkIds.every(id) &&
     [a.id == null ? 'POST' : 'PUT', a.id == null ? '/lol-perks/v1/pages' : `/lol-perks/v1/pages/${a.id}`,

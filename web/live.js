@@ -27,7 +27,12 @@
     const d = document.createElement('div');
     d.style.cssText = 'position:fixed;left:50%;top:14px;translate:-50% 0;z-index:40;background:#140405f2;border:1px solid #b3191f;color:#efebe6;padding:13px 18px;font-size:15px;max-width:88vw;text-align:center';
     d.textContent = msg; document.body.append(d); setTimeout(() => d.remove(), 2600);
+    plog('알림: ' + msg);
   };
+  // 폰에서 생긴 일도 PC 기록에 남김 (연결돼 있을 때만)
+  const plog = msg => { try { if (ws?.readyState === 1 && token) ws.send(JSON.stringify({ t: 'log', msg: String(msg), ua: navigator.userAgent })); } catch {} };
+  addEventListener('error', e => plog(`오류: ${e.message} @${(e.filename || '').split('/').pop()}:${e.lineno}`));
+  addEventListener('unhandledrejection', e => plog('오류(promise): ' + (e.reason?.message ?? e.reason)));
   const cmd = (name, args) => new Promise(res => {
     if (ws?.readyState !== 1) { note('PC 와 연결이 끊겼어요'); return res({ ok: false }); }
     const id = ++nid; pending[id] = res;
@@ -369,7 +374,9 @@
   .rrow.sh img{width:32px;height:32px}
   .rrow img.on{filter:none;box-shadow:0 0 0 2px #b3191f,0 0 12px #b3191f88}
   .rname{text-align:center;color:#b0b0b0;min-height:20px;margin-top:8px;font-size:14px}
-  .rbtns{display:flex;gap:8px;margin-top:auto;padding-top:12px}
+  .rfoot{position:sticky;bottom:-16px;margin:auto -16px -16px;padding:10px 16px calc(16px + env(safe-area-inset-bottom));background:#000;border-top:1px solid #1d1d1d} /* 설명 + 버튼을 늘 보이게 (설명이 버튼에 가려졌음) */
+  .rbtns{display:flex;gap:8px;padding-top:10px}
+  .rp span b{margin-left:10px;color:#e0464e;font-weight:400;padding:0 2px}
   .rbtns button{flex:1;background:none;border:1px solid #3a3636;color:#efebe6;font:inherit;font-size:17px;padding:17px}
   .rbtns button.y{background:var(--btn);border-color:var(--btn)}
   .runechip{position:absolute;right:calc(26px * var(--sx));top:calc(112px * var(--sy));border:1px solid #b3191f;background:none;color:#efebe6;font:inherit;font-size:calc(14px * var(--s));width:calc(52px * var(--s));height:calc(38px * var(--s));padding:0;display:grid;place-items:center;letter-spacing:0;z-index:3} /* 글자 정가운데 */
@@ -413,15 +420,15 @@
     const subRows = ss.slots.filter(s => s.type !== 'kStatMod' && s.type !== 'kKeyStone');
     RN.innerHTML = `
       ${draft.done ? '<h4>이 칸의 룬</h4>' : `<h4>룬 페이지 · 눌러서 쓰기</h4>
-      <div class="rp">${(p.pages ?? []).map(pg => `<span data-page="${pg.id}" class="${pg.id === p.current ? 'on' : ''}">${pg.name}</span>`).join('')}${p.canAdd ? '<span data-page="new">+ 새 페이지</span>' : ''}</div>`}
+      <div class="rp">${(p.pages ?? []).map(pg => `<span data-page="${pg.id}" class="${pg.id === p.current ? 'on' : ''}">${pg.name || '(이름 없음)'}${pg.deletable ? `<b data-del="${pg.id}">×</b>` : ''}</span>`).join('')}${p.canAdd ? '<span data-page="new">+ 새 페이지</span>' : '<span style="color:#8c8c8c;border-style:dashed">칸 꽉 참 · × 로 지우기</span>'}</div>`}
       <h4>주 룬 · ${ps.name}</h4>${styleRow(ps.id, p.styles.map(s => s.id), 'ps')}
       ${prim.map((row, i) => `<div class="rrow${i ? '' : ' ks'}">${row.perks.map(id => img(id, sel[i] === id, `data-i="${i}"`)).join('')}</div>`).join('')}
       <h4>보조 룬 · ${ss.name} (2개)</h4>${styleRow(ss.id, ps.allowedSubStyles, 'ss')}
       ${subRows.map(row => `<div class="rrow">${row.perks.map(id => img(id, sel.slice(4, 6).includes(id), 'data-sub="1"')).join('')}</div>`).join('')}
       <h4>능력치</h4>
       ${shards.map((row, i) => `<div class="rrow sh">${row.perks.map(id => img(id, sel[6 + i] === id, `data-i="${6 + i}"`)).join('')}</div>`).join('')}
-      <div class="rname" id="rname"></div>
-      <div class="rbtns"><button id="rclose">닫기</button><button class="y" id="rsave">${draft.done ? '롤에 적용' : draft.id ? '저장' : '새 페이지로 저장'}</button></div>`;
+      <div class="rfoot"><div class="rname" id="rname"></div>
+      <div class="rbtns"><button id="rclose">닫기</button><button class="y" id="rsave">${draft.done ? '롤에 적용' : draft.id ? '저장' : '새 페이지로 저장'}</button></div></div>`;
   }
   RN.onclick = async e => {
     const t = e.target, d = t.dataset;
@@ -431,6 +438,11 @@
       const r = await cmd('perkSave', { id: draft.id, name: draft.name, primaryStyleId: draft.primaryStyleId, subStyleId: draft.subStyleId, selectedPerkIds: draft.selectedPerkIds });
       if (r.ok) { note('룬 저장됨 · 롤에 바로 적용'); RN.classList.remove('on'); }
       return;
+    }
+    if (d.del) { // 룬 페이지 지우기 (롤에서도 지워짐)
+      const pg = P().pages?.find(x => x.id === +d.del);
+      if (!confirm(`'${pg?.name || '이름 없음'}' 룬 페이지를 지울까요? 롤에서도 지워져요`)) return;
+      const r = await cmd('perkDelete', { id: +d.del }); if (r.ok) { note('지웠어요'); setTimeout(() => RN.classList.contains('on') && openRunes(), 400); } return;
     }
     if (d.page === 'new') { draft = { id: null, name: '딸깍', editable: true, primaryStyleId: draft.primaryStyleId, subStyleId: draft.subStyleId, selectedPerkIds: draft.selectedPerkIds }; return drawRunes(); }
     if (d.page) { await cmd('perkSelect', { id: Number(d.page) }); setTimeout(() => RN.classList.contains('on') && openRunes(), 400); return; }
