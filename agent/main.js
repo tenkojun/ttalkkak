@@ -279,7 +279,7 @@ async function main() {
   async function lolLoop() {
     let waiting = false;
     for (;;) {
-      const lock = MOCK ? (fs.existsSync(LOCKFILE) ? readLockfile(LOCKFILE) : null) : findClient();
+      const lock = MOCK ? (fs.existsSync(LOCKFILE) ? readLockfile(LOCKFILE) : null) : await findClient();
       if (!lock) {
         if (!waiting) log(MOCK ? '가짜 롤을 기다리는 중... (npm run mock)' : '롤 클라이언트를 기다리는 중... (롤을 켜 주세요)');
         waiting = true; S.lol = false; broadcast();
@@ -319,6 +319,7 @@ async function main() {
 
 // PC 창: Windows 기본 창(WinForms, agent/window.ps1). Edge 앱 창은 입력 글자가 안 보이는 PC 가 있어서 버림 (11/24)
 function openWindow(port, sea) {
+  if (process.env.TTALKKAK_NOWINDOW) return; // 시험용: 창 없이 서버만
   const dir = path.join(os.tmpdir(), 'ttalkkak-window'); fs.mkdirSync(dir, { recursive: true });
   const src = name => sea ? Buffer.from(sea.getAsset(name)) : fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', name === 'window.ps1' ? 'agent' : 'scripts', name));
   // PowerShell 5.1 은 BOM 없는 UTF-8 한글을 깨뜨리므로 BOM 을 붙여 쓴다

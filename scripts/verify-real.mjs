@@ -2,7 +2,7 @@
 // 앱과 똑같이 runCommand(화이트리스트·변환 포함)로 쓰고, 롤이 가진 값을 다시 읽어 비교한다. 끝나면 원래 상태로 되돌림.
 import { findClient, connect, runCommand, visibleQueues, POSITIONS } from '../agent/lcu.js';
 
-const lcu = connect(findClient());
+const lcu = connect(await findClient());
 const get = async p => { const r = await lcu.req('GET', p); return r.status < 300 ? r.data : null; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];

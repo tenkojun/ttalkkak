@@ -1,6 +1,6 @@
 ﻿; 딸깍 설치 파일 (Inno Setup 6). 만들기: npm run setup  →  dist\ttalkkak-setup.exe
 ; 관리자 권한 없이 사용자 폴더에 설치 (PC방에서도 됨)
-#define AppVer "0.1.4"
+#define AppVer "0.1.5"
 
 [Setup]
 AppId={{6D1B6B8E-7A33-4C1F-9C5E-7A7A1D5E0B11}

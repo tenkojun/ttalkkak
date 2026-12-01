@@ -4,7 +4,7 @@ import http from 'node:http';
 import https from 'node:https';
 import WebSocket from 'ws';
 
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 
 export const POSITIONS = ['top', 'jungle', 'middle', 'bottom', 'utility'];
 
@@ -17,10 +17,11 @@ export const visibleQueues = queues => (queues ?? [])
     isRanked: q.isRanked, mapId: q.mapId, pos: !!q.showPositionSelector, slots: !!q.showQuickPlaySlotSelection, desc: q.detailedDescription || q.description }));
 
 // 롤 클라이언트 찾기: 실행 중인 LeagueClientUx 의 명령줄(포트·토큰) → 안 되면 기본 설치 경로 lockfile
-export function findClient() {
+// 비동기: 동기로 부르면 1~2초씩 에이전트 전체가 멈춰 PC 창·폰이 굳었음 (12/01)
+export async function findClient() {
   try {
-    const out = execFileSync('powershell.exe', ['-NoProfile', '-Command',
-      "(Get-CimInstance Win32_Process -Filter \"name='LeagueClientUx.exe'\").CommandLine"], { encoding: 'utf8', timeout: 8000, windowsHide: true });
+    const out = await new Promise((res, rej) => execFile('powershell.exe', ['-NoProfile', '-Command',
+      "(Get-CimInstance Win32_Process -Filter \"name='LeagueClientUx.exe'\").CommandLine"], { encoding: 'utf8', timeout: 8000, windowsHide: true }, (e, o) => (e ? rej(e) : res(o))));
     const port = out.match(/--app-port=(\d+)/)?.[1], password = out.match(/--remoting-auth-token=([\w-]+)/)?.[1];
     if (port && password) return { port: Number(port), password, protocol: 'https' };
   } catch {}

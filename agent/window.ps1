@@ -135,8 +135,13 @@ $script:lastQr = ''; $script:ready = $false
 function Dot($r, $on) { $r.d.BackColor = $(if ($on) { C 224 48 58 } else { C 95 95 95 }) }
 $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = 800
-$timer.Add_Tick({
-  try { $s = $wc.DownloadString("$base/pc/state") | ConvertFrom-Json } catch { $err.Text = '프로그램이 꺼졌어요 — 창을 닫아 주세요'; return }
+# 상태는 비동기로 받는다: 프로그램이 잠깐 바빠도 창(클릭)이 안 굳게
+$wcs = New-Object System.Net.WebClient; $wcs.Encoding = [System.Text.Encoding]::UTF8; $script:busy = $false
+$timer.Add_Tick({ if (-not $script:busy) { $script:busy = $true; $wcs.DownloadStringAsync([Uri]"$base/pc/state") } })
+$wcs.Add_DownloadStringCompleted({
+  $script:busy = $false
+  if ($_.Error) { $err.Text = '프로그램이 꺼졌어요 — 창을 닫아 주세요'; return }
+  $s = $_.Result | ConvertFrom-Json
   $ready = [bool]$s.unlocked
   if ($ready -ne $script:ready) { $script:ready = $ready; Layout $ready }
   if (-not $ready) { return }
